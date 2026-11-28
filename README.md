@@ -34,7 +34,7 @@ adsb.lol counts requests per IP address. Without a key, 500 a day is about 2.7 h
 | Aircraft positions | [adsb.lol](https://www.adsb.lol/) (ODbL 1.0) | Server proxy `/api/aircraft`, 8 s cache |
 | Aircraft type, owner, probable route | [adsbdb](https://www.adsbdb.com/) | Live browser lookups only; the route data may not be copied into a database |
 | Aircraft photos | [Planespotters.net](https://www.planespotters.net/photo/api) | Loaded by the browser, photographer credited, linked back, never stored |
-| Satellite orbits | [CelesTrak](https://celestrak.org/) GP data, CSV | Server proxy `/api/gp`, cached 2 hours in memory, on disk and at the CDN; one hour back-off after any error |
+| Satellite orbits | [CelesTrak](https://celestrak.org/) GP data, CSV | Server proxy `/api/gp`, cached 2 hours in memory, on disk and at the CDN; one hour back-off after any error. If the server cannot reach CelesTrak (seen on Vercel), the browser fetches the file directly, keeps it for 2 hours and backs off the same way |
 | Owner, launch date and site | CelesTrak SATCAT | Baked into `public/data/satmeta.json` |
 | Purpose, sector, programme, operator, manufacturer, platform, mass and size | [GCAT](https://planet4589.org/space/gcat/) by Jonathan McDowell (CC-BY) | Baked into `public/data/satmeta.json` |
 | Base map | [OpenStreetMap](https://www.openstreetmap.org/copyright) standard tiles | Loaded by the browser; suitable for light personal use only |

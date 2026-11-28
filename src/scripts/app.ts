@@ -4,6 +4,7 @@ import { groundTrack, locate, orbitRing, parseGp, passInfo, regime, sunElevation
 import { initMap, recentre, refreshMapSize, showPath, updateMap } from './mapview';
 import { drawGlobe, initGlobe, resetGlobeView, setSpan } from './globe';
 import { initCitySearch } from './citysearch';
+import { csvToGp, GP_URL, type GpPayload } from '../lib/gp';
 
 // ---------- types ----------
 
@@ -171,9 +172,57 @@ function routeFor(v: AcView): { route: Route; doubtful: boolean } | null {
 
 // ---------- satellites ----------
 
+/**
+ * Orbit data: the app's own endpoint first (one shared, cached copy). If the
+ * server cannot reach CelesTrak, the browser fetches the same file directly,
+ * keeps it for two hours, and backs off for an hour after any failed attempt,
+ * as CelesTrak's usage policy asks.
+ */
+async function loadGp(): Promise<GpPayload | null> {
+  const own = await getJson<GpPayload>('/api/gp');
+  if (own?.rows?.length) return own;
+
+  const TTL = 2 * 60 * 60 * 1000;
+  const store = 'caches' in window ? await caches.open('overhead-gp').catch(() => null) : null;
+  const read = async (): Promise<GpPayload | null> => {
+    const hit = await store?.match('/gp.csv');
+    if (!hit) return null;
+    try {
+      return csvToGp(await hit.text(), new Date(Number(hit.headers.get('x-fetched-at')) || Date.now()));
+    } catch {
+      return null;
+    }
+  };
+  const fetchedAt = Number(localStorage.getItem('overhead.gp.at') ?? 0);
+  const blockedUntil = Number(localStorage.getItem('overhead.gp.blockedUntil') ?? 0);
+  const cached = await read();
+  if (cached && Date.now() - fetchedAt < TTL) return cached;
+  if (Date.now() < blockedUntil) return cached;
+  let res: Response;
+  try {
+    res = await fetch(GP_URL);
+  } catch {
+    // No answer at all (offline, connection dropped): a short pause is enough.
+    localStorage.setItem('overhead.gp.blockedUntil', String(Date.now() + 5 * 60 * 1000));
+    return cached;
+  }
+  try {
+    if (!res.ok) throw new Error(String(res.status));
+    const csv = await res.text();
+    const payload = csvToGp(csv);
+    localStorage.setItem('overhead.gp.at', String(Date.now()));
+    await store?.put('/gp.csv', new Response(csv, { headers: { 'x-fetched-at': String(Date.now()) } }));
+    return payload;
+  } catch {
+    // CelesTrak answered with an error or unusable data: leave it alone for an hour.
+    localStorage.setItem('overhead.gp.blockedUntil', String(Date.now() + 60 * 60 * 1000));
+    return cached;
+  }
+}
+
 async function loadSatellites() {
   const [gp, meta] = await Promise.all([
-    getJson<{ fetched: string; cols: string[]; rows: (string | number)[][] }>('/api/gp'),
+    loadGp(),
     getJson<{ sats: Record<string, Meta>; orgs?: Record<string, string> }>('/data/satmeta.json'),
   ]);
   satMeta = meta?.sats ?? {};
