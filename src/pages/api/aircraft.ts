@@ -12,6 +12,7 @@ const cache = new Map<string, { at: number; body: string }>();
 const KEEP = [
   'hex', 'flight', 'r', 't', 'desc', 'ownOp', 'alt_baro', 'alt_geom', 'gs', 'track', 'baro_rate', 'geom_rate',
   'squawk', 'emergency', 'category', 'lat', 'lon', 'seen_pos', 'seen', 'dbFlags', 'type',
+  'ias', 'tas', 'mach', 'wd', 'ws', 'oat', 'nav_altitude_mcp', 'nav_qnh', 'nav_modes', 'rssi',
 ] as const;
 
 const json = (body: unknown, status = 200) =>

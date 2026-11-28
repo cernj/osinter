@@ -36,15 +36,25 @@ adsb.lol counts requests per IP address. Without a key, 500 a day is about 2.7 h
 | Aircraft photos | [Planespotters.net](https://www.planespotters.net/photo/api) | Loaded by the browser, photographer credited, linked back, never stored |
 | Satellite orbits | [CelesTrak](https://celestrak.org/) GP data, CSV | Server proxy `/api/gp`, cached 2 hours in memory, on disk and at the CDN; one hour back-off after any error |
 | Owner, launch date and site | CelesTrak SATCAT | Baked into `public/data/satmeta.json` |
-| Purpose, sector, programme | [GCAT](https://planet4589.org/space/gcat/) by Jonathan McDowell (CC-BY) | Baked into `public/data/satmeta.json` |
+| Purpose, sector, programme, operator, manufacturer, platform, mass and size | [GCAT](https://planet4589.org/space/gcat/) by Jonathan McDowell (CC-BY) | Baked into `public/data/satmeta.json` |
+| Base map | [OpenStreetMap](https://www.openstreetmap.org/copyright) standard tiles | Loaded by the browser; suitable for light personal use only |
+| Coastlines in the orbit view | Natural Earth via the `world-atlas` package | Bundled |
 | Descriptions and images of satellites | Wikidata and Wikipedia (CC BY-SA) | Live browser lookup by catalogue number, with a constellation-level fallback |
 
 Refresh the satellite metadata with `npm run data` and commit the result. Once every few weeks is enough; new launches show as "Not catalogued" until then.
+
+## Views
+
+- **Sky view:** what you would see looking up, zenith in the centre.
+- **Map:** aircraft with trails on an OpenStreetMap base. Selecting an aircraft draws its probable route; selecting a satellite draws its ground track and the area that can currently see it.
+- **Orbit view:** the Earth from space with every tracked satellite at its true height. Satellites above you are highlighted with a line down to the ground beneath them, and the selected one shows its full orbit. Drag to rotate, scroll to zoom.
 
 ## How it works
 
 - Satellite positions are computed in the browser with SGP4 (`satellite.js`). A tenth of the catalogue is checked every second, and only satellites near the threshold are tracked second by second.
 - Aircraft positions are extrapolated between polls from speed and heading.
+- Sunlight on a satellite uses a simple cylindrical Earth-shadow model, and "may be visible" means sunlit against a dark sky. Brightness is not modelled.
+- The closest-pass and arrival estimates assume the aircraft keeps its current speed and heading.
 - A route is flagged **doubtful** when the aircraft is far from the direct path between the two airports, which usually means the callsign was reused.
 
 ## Known limits
