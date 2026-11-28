@@ -81,3 +81,74 @@ describe('satellites', () => {
     expect(above.rangeKm).toBeCloseTo(above.altKm, 0);
   });
 });
+
+import { closestApproach, footprint, greatCircle } from '../src/lib/geo';
+import { groundTrack, orbitRing, passInfo, regime, sunDirection, sunElevation } from '../src/lib/sats';
+
+describe('map geometry', () => {
+  it('interpolates a great circle between its end points', () => {
+    const gc = greatCircle(51.47, -0.46, 40.64, -73.78, 32);
+    expect(gc).toHaveLength(33);
+    expect(gc[0][0]).toBeCloseTo(51.47, 5);
+    expect(gc[32][1]).toBeCloseTo(-73.78, 5);
+    expect(Math.max(...gc.map((p) => p[0]))).toBeGreaterThan(52); // the route bulges north
+  });
+  it('predicts the closest pass of an aircraft', () => {
+    // 20 km due west of the observer, flying east at 720 km/h: overhead in 100 s
+    const [la, lo] = destination(50, 14, 270, 20);
+    const c = closestApproach(50, 14, la, lo, 90, 720)!;
+    expect(c.inS).toBeGreaterThan(95);
+    expect(c.inS).toBeLessThan(105);
+    expect(c.km).toBeLessThan(0.5);
+    expect(closestApproach(50, 14, la, lo, 270, 720)).toBeNull(); // flying away
+  });
+  it('sizes the visibility footprint of the ISS', () => {
+    const f = footprint(0, 0, 420);
+    expect(haversineKm(0, 0, f[0][0], f[0][1])).toBeGreaterThan(2200);
+    expect(haversineKm(0, 0, f[0][0], f[0][1])).toBeLessThan(2350);
+  });
+});
+
+describe('orbit helpers', () => {
+  const gp = {
+    fetched: '',
+    cols: ['OBJECT_NAME', 'OBJECT_ID', 'EPOCH', 'MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE',
+      'ARG_OF_PERICENTER', 'MEAN_ANOMALY', 'NORAD_CAT_ID', 'BSTAR', 'MEAN_MOTION_DOT', 'MEAN_MOTION_DDOT'],
+    rows: [['ISS (ZARYA)', '1998-067A', '2026-11-27T21:52:19.802784', 15.49635013, 0.00073877, 51.6314, 209.852,
+      72.3375, 287.842, 25544, 6.3767091e-5, 3.14e-5, 0]],
+  };
+  const [iss] = parseGp(gp);
+  const when = new Date('2026-11-27T22:00:00Z');
+
+  it('classifies the orbit and its heights', () => {
+    expect(regime(iss)).toBe('Low Earth orbit (LEO)');
+    expect(iss.perigeeKm).toBeGreaterThan(400);
+    expect(iss.apogeeKm).toBeLessThan(440);
+  });
+  it('draws a ground track bounded by the inclination and a closed orbit ring', () => {
+    const track = groundTrack(iss, when, 95, 60);
+    expect(track.length).toBeGreaterThan(90);
+    expect(Math.max(...track.map((p) => Math.abs(p[0])))).toBeLessThan(51.9);
+    const ring = orbitRing(iss, when, 90);
+    const [a, b] = [ring[0], ring[ring.length - 1]];
+    expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeLessThan(60);
+    expect(Math.hypot(...ring[10])).toBeGreaterThan(6770);
+  });
+  it('reports pass timing from directly below the satellite', () => {
+    const v = view(iss, { lat: 0, lon: 0 }, when)!;
+    const p = passInfo(iss, { lat: v.lat, lon: v.lon }, when, 30);
+    expect(p.peakEl).toBeGreaterThan(85);
+    expect(p.leavesInS).toBeGreaterThan(60);
+    expect(p.leavesInS).toBeLessThan(200);
+  });
+  it('places the Sun correctly', () => {
+    // Late November: Sun about 21 degrees south of the equator
+    const s = sunDirection(when);
+    expect((Math.asin(s[2]) * 180) / Math.PI).toBeCloseTo(-21.2, 0);
+    // Prague at 22:00 UTC is in darkness, and at 11:00 UTC the Sun is up but low
+    expect(sunElevation({ lat: 50.08, lon: 14.43 }, when)).toBeLessThan(-30);
+    const noon = sunElevation({ lat: 50.08, lon: 14.43 }, new Date('2026-11-27T11:00:00Z'));
+    expect(noon).toBeGreaterThan(15);
+    expect(noon).toBeLessThan(20);
+  });
+});
