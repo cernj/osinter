@@ -33,7 +33,7 @@ export interface SatView {
 
 export interface Observer { lat: number; lon: number }
 
-interface GpPayload { fetched: string; cols: string[]; rows: (string | number)[][] }
+import type { GpPayload } from './gp';
 
 export function parseGp(payload: GpPayload): Sat[] {
   const c = Object.fromEntries(payload.cols.map((name, i) => [name, i]));

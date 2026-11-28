@@ -6,19 +6,13 @@ import type { APIRoute } from 'astro';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { csvToGp, GP_URL } from '../../lib/gp';
 
 export const prerender = false;
 
-const URL_GP = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv';
 const UA = 'overhead-tracker/0.1 (personal, non-commercial)';
 const TTL_MS = 2 * 60 * 60 * 1000;
 const BACKOFF_MS = 60 * 60 * 1000;
-
-const COLS = [
-  'OBJECT_NAME', 'OBJECT_ID', 'EPOCH', 'MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE',
-  'ARG_OF_PERICENTER', 'MEAN_ANOMALY', 'NORAD_CAT_ID', 'BSTAR', 'MEAN_MOTION_DOT', 'MEAN_MOTION_DDOT',
-] as const;
-const TEXT = new Set(['OBJECT_NAME', 'OBJECT_ID', 'EPOCH']);
 
 // The raw CSV is also kept on disk so that a server restart (or a dev-server
 // module reload) does not trigger another download.
@@ -26,6 +20,7 @@ const DISK = join(tmpdir(), 'overhead-gp-active.csv');
 
 let cache: { body: string; at: number } | null = null;
 let blockedUntil = 0;
+let lastError = '';
 
 async function fromDisk(): Promise<{ body: string; at: number } | null> {
   try {
@@ -36,19 +31,7 @@ async function fromDisk(): Promise<{ body: string; at: number } | null> {
   }
 }
 
-function toCompact(csv: string, fetched = new Date()): string {
-  const lines = csv.trim().split(/\r?\n/);
-  const head = lines[0].split(',');
-  const idx = COLS.map((c) => head.indexOf(c));
-  if (idx.includes(-1)) throw new Error('unexpected GP column layout');
-  const rows = [];
-  for (const line of lines.slice(1)) {
-    const f = line.split(',');
-    if (f.length !== head.length) continue; // a name containing a comma; skip rather than misparse
-    rows.push(idx.map((i, k) => (TEXT.has(COLS[k]) ? f[i] : Number(f[i]))));
-  }
-  return JSON.stringify({ fetched: fetched.toISOString(), cols: COLS, rows });
-}
+const toCompact = (csv: string, fetched = new Date()) => JSON.stringify(csvToGp(csv, fetched));
 
 const json = (body: string, status = 200, extra: Record<string, string> = {}) =>
   new Response(body, { status, headers: { 'Content-Type': 'application/json', ...extra } });
@@ -59,7 +42,7 @@ export const GET: APIRoute = async () => {
   const fresh = cache && now - cache.at < TTL_MS;
   if (!fresh && now >= blockedUntil) {
     try {
-      const res = await fetch(URL_GP, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) });
+      const res = await fetch(GP_URL, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) });
       if (!res.ok) throw new Error(`CelesTrak answered ${res.status}`);
       const csv = await res.text();
       cache = { body: toCompact(csv), at: now };
@@ -67,10 +50,12 @@ export const GET: APIRoute = async () => {
     } catch (err) {
       // Serve the previous copy, if any, and leave CelesTrak alone for an hour.
       blockedUntil = now + BACKOFF_MS;
+      lastError = err instanceof Error ? err.message : String(err);
       console.error('[gp]', err);
     }
   }
-  if (!cache) return json(JSON.stringify({ error: 'Orbit data is unavailable right now.' }), 503);
+  // No copy at all: say why, so the browser can fall back to fetching the data itself.
+  if (!cache) return json(JSON.stringify({ error: 'Orbit data is unavailable right now.', detail: lastError }), 503, { 'Cache-Control': 'no-store' });
   return json(cache.body, 200, {
     'Cache-Control': 'public, max-age=1800, s-maxage=7200, stale-while-revalidate=86400',
   });

@@ -152,3 +152,21 @@ describe('orbit helpers', () => {
     expect(noon).toBeLessThan(20);
   });
 });
+
+import { csvToGp } from '../src/lib/gp';
+
+describe('orbit data parsing', () => {
+  const head = 'OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT';
+  const row = 'CALSPHERE 1,1964-063C,2026-11-27T22:05:33.046368,13.76779202,.00277661,90.2245,75.5783,155.0551,275.7901,0,U,900,999,9395,.38846051E-3,.392E-5,0';
+  it('turns CelesTrak CSV into propagatable satellites, including 6-digit catalogue numbers', () => {
+    const gp = csvToGp(`${head}\r\n${row}\r\n${row.replace(',900,', ',101520,')}\r\n`);
+    expect(gp.rows).toHaveLength(2);
+    const sats = parseGp(gp);
+    expect(sats.map((s) => s.id)).toEqual([900, 101520]);
+    expect(view(sats[1], { lat: 50, lon: 14 }, new Date('2026-11-28T00:00:00Z'))!.altKm).toBeGreaterThan(900);
+  });
+  it('rejects something that is not GP data', () => {
+    expect(() => csvToGp('<html>blocked</html>')).toThrow();
+    expect(() => csvToGp(head)).toThrow();
+  });
+});
