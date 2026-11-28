@@ -76,7 +76,8 @@ async function getJson<T>(url: string): Promise<T | null> {
 async function pollAircraft() {
   if (!hasLocation() || document.hidden) return;
   try {
-    const res = await fetch(`/api/aircraft?lat=${settings.lat}&lon=${settings.lon}&km=${settings.radiusKm}`);
+    // Only a position rounded to two decimals (about 1 km) leaves the browser.
+    const res = await fetch(`/api/aircraft?lat=${settings.lat!.toFixed(2)}&lon=${settings.lon!.toFixed(2)}&km=${settings.radiusKm}`);
     const data = await res.json();
     if (!res.ok) {
       acStatus = data.error ?? 'Aircraft feed error.';
