@@ -18,6 +18,11 @@ const R = 170;
         <p id="status" role="status">Set your location to start.</p>
       </div>
       <form id="controls" class="controls" autocomplete="off">
+        <div class="city">
+          <input id="city" type="search" placeholder="Search city…" aria-label="Search city" size="18"
+            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="city-list" autocomplete="off" spellcheck="false" />
+          <ul id="city-list" role="listbox" aria-label="Matching places" hidden></ul>
+        </div>
         <button type="button" id="locate" class="primary">Use my location</button>
         <label>Lat <input id="lat" inputmode="decimal" placeholder="50.08" size="8" /></label>
         <label>Lon <input id="lon" inputmode="decimal" placeholder="14.43" size="8" /></label>
@@ -110,6 +115,7 @@ const R = 170;
         Satellite purpose: <a href="https://planet4589.org/space/gcat/" rel="noopener">GCAT</a> (J. McDowell, CC-BY).
         Descriptions: Wikipedia (CC BY-SA).
         Map: © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors.
+        City search: <a href="https://open-meteo.com/en/docs/geocoding-api" rel="noopener">Open-Meteo</a> with GeoNames data (CC-BY 4.0).
       </p>
     </footer>
 
@@ -148,6 +154,17 @@ const R = 170;
     font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
     border-radius: 6px; padding: 5px 8px;
   }
+  .city { position: relative; }
+  #city-list {
+    position: absolute; z-index: 1200; top: calc(100% + 4px); left: 0; min-width: 280px; max-width: min(360px, 90vw);
+    margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  }
+  #city-list[hidden] { display: none; }
+  #city-list li { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: grid; }
+  #city-list li[aria-selected='true'], #city-list li[data-i]:hover { background: #18243d; }
+  #city-list .city-where, #city-list .city-note { color: var(--dim); font-size: 12px; }
+  #city-list .city-note { cursor: default; }
   button { cursor: pointer; }
   button.primary { background: #17406b; border-color: #2a5f96; }
   button:hover { border-color: var(--sat); }

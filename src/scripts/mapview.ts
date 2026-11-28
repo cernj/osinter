@@ -54,11 +54,11 @@ export function initMap(el: HTMLElement, pick: (kind: 'ac' | 'sat', id: string) 
     maxZoom: 14,
     attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
   }).addTo(map);
-  range = L.circle([0, 0], { radius: 1, color: '#ffb84d', weight: 1, dashArray: '4 5', fill: false, interactive: false }).addTo(map);
+  range = L.circle([0, 0], { radius: 1, color: '#ffb84d', weight: 1, dashArray: '4 5', fill: false, interactive: false });
   footLine = L.polyline([], { color: '#67d4ff', weight: 1, dashArray: '3 6', interactive: false }).addTo(map);
   pathLine = L.polyline([], { color: '#67d4ff', weight: 2, opacity: 0.9, interactive: false }).addTo(map);
   trailLine = L.polyline([], { color: '#ffb84d', weight: 2, opacity: 0.8, interactive: false }).addTo(map);
-  home = L.circleMarker([0, 0], { radius: 6, color: '#fff', weight: 2, fillColor: '#ff5d73', fillOpacity: 1, interactive: false }).addTo(map);
+  home = L.circleMarker([0, 0], { radius: 6, color: '#fff', weight: 2, fillColor: '#ff5d73', fillOpacity: 1, interactive: false });
   map.setView([20, 0], 2);
 }
 
@@ -72,6 +72,8 @@ export function updateMap(s: MapState) {
   const here: L.LatLngExpression = [s.obs.lat, s.obs.lon];
   home.setLatLng(here);
   range.setLatLng(here).setRadius(s.radiusKm * 1000);
+  // The marker and range ring only appear once a location is known.
+  if (!map.hasLayer(home)) { range.addTo(map); home.addTo(map); }
 
   // Re-centre only when the location or radius changes, never while the user is exploring.
   const key = `${s.obs.lat},${s.obs.lon},${s.radiusKm}`;
