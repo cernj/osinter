@@ -3,6 +3,7 @@ import { CONSTELLATION_ARTICLES, LAUNCH_SITES, owner, purpose, sector } from '..
 import { groundTrack, locate, orbitRing, parseGp, passInfo, regime, sunElevation, view, type PassInfo, type Sat, type SatView } from '../lib/sats';
 import { initMap, recentre, refreshMapSize, showPath, updateMap } from './mapview';
 import { drawGlobe, initGlobe, resetGlobeView, setSpan } from './globe';
+import { initCitySearch } from './citysearch';
 
 // ---------- types ----------
 
@@ -26,7 +27,7 @@ type Meta = [
   owner: string, launch: string, site: string, cat: string, cls: string, state: string, programme: string, comment: string,
   operatorOrg?: string, makerOrg?: string, bus?: string, massKg?: number, lengthM?: number, diameterM?: number, spanM?: number, shape?: string,
 ];
-interface Settings { lat: number | null; lon: number | null; radiusKm: number; minEl: number; intervalS: number; hideStarlink: boolean; view: 'map' | 'orbit' }
+interface Settings { lat: number | null; lon: number | null; radiusKm: number; minEl: number; intervalS: number; hideStarlink: boolean; view: 'map' | 'orbit'; place?: string | null }
 
 // ---------- state ----------
 
@@ -269,7 +270,7 @@ function renderStatus() {
   const parts: string[] = [];
   if (!hasLocation()) parts.push('Set your location to start.');
   else {
-    parts.push(`${nf(settings.lat!, 2)}°, ${nf(settings.lon!, 2)}°`);
+    parts.push(`${settings.place ? `${settings.place} · ` : ''}${nf(settings.lat!, 2)}°, ${nf(settings.lon!, 2)}°`);
     if (acStatus) parts.push(acStatus);
     else if (aircraftAt) parts.push(`aircraft updated ${Math.round((Date.now() - aircraftAt) / 1000)} s ago`);
     if (quota) parts.push(`adsb.lol quota ${quota.remaining}${quota.limit ? `/${quota.limit}` : ''} left today`);
@@ -620,13 +621,15 @@ function restartPolling() {
   void pollAircraft().then(tick);
 }
 
-function setLocation(lat: number, lon: number) {
+function setLocation(lat: number, lon: number, place: string | null = null) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     $('status').textContent = 'That is not a valid latitude and longitude.';
     return;
   }
   settings.lat = Math.round(lat * 1000) / 1000;
   settings.lon = Math.round(lon * 1000) / 1000;
+  settings.place = place;
+  if (!place) $<HTMLInputElement>('city').value = '';
   save();
   $<HTMLInputElement>('lat').value = String(settings.lat);
   $<HTMLInputElement>('lon').value = String(settings.lon);
@@ -649,6 +652,7 @@ function init() {
   $<HTMLSelectElement>('interval').value = String(settings.intervalS);
   $<HTMLInputElement>('starlink').checked = settings.hideStarlink;
 
+  initCitySearch($<HTMLInputElement>('city'), $('city-list'), (c) => setLocation(c.lat, c.lon, [c.name, c.country].filter(Boolean).join(', ')));
   initMap($('map'), select);
   initGlobe($<HTMLCanvasElement>('globe'), (id) => select('sat', id));
   setView(settings.view === 'orbit' ? 'orbit' : 'map');

@@ -10,7 +10,7 @@ npm run dev        # http://localhost:4321
 npm test
 ```
 
-Open the page, press **Use my location** or type coordinates. Settings stay in the browser (localStorage). The server only ever sees the position rounded to two decimals (about 1 km).
+Open the page and search for a city (suggestions appear as you type), press **Use my location**, or type coordinates. Settings stay in the browser (localStorage). The server only ever sees the position rounded to two decimals (about 1 km).
 
 Deploy: the project uses the Vercel adapter, so importing the repository into Vercel works without further configuration.
 
@@ -38,6 +38,7 @@ adsb.lol counts requests per IP address. Without a key, 500 a day is about 2.7 h
 | Owner, launch date and site | CelesTrak SATCAT | Baked into `public/data/satmeta.json` |
 | Purpose, sector, programme, operator, manufacturer, platform, mass and size | [GCAT](https://planet4589.org/space/gcat/) by Jonathan McDowell (CC-BY) | Baked into `public/data/satmeta.json` |
 | Base map | [OpenStreetMap](https://www.openstreetmap.org/copyright) standard tiles | Loaded by the browser; suitable for light personal use only |
+| City search | [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api), GeoNames data (CC-BY 4.0) | Called by the browser as you type; the typed text goes to Open-Meteo |
 | Coastlines in the orbit view | Natural Earth via the `world-atlas` package | Bundled |
 | Descriptions and images of satellites | Wikidata and Wikipedia (CC BY-SA) | Live browser lookup by catalogue number, with a constellation-level fallback |
 
